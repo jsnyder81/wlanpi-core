@@ -26,7 +26,7 @@ HTTP API for WLAN Pi device control, network configuration, Wi-Fi primitives, an
 
 | Caller | Header | How to obtain |
 |--------|--------|----------------|
-| WebUI and other on-device services | `Authorization: Bearer <jwt>` | Mint a token on-device with `sudo getjwt <device-id>`. |
+| WebUI (`wlanpi-webui`), menud (`wlanpi-menud`), and other on-device services | `Authorization: Bearer <jwt>` | Mint a token on-device with `sudo getjwt <device-id>`. Reserved device ids cannot be minted by remote/bearer callers. |
 | Remote apps (mobile) | `Authorization: Bearer <jwt>` | On-device: `POST /api/v1/auth/token` via **localhost HMAC** (see authentication tag). Remote callers cannot bootstrap JWT without device-local pairing. |
 | Local bootstrap (`getjwt`, root) | `X-Request-Signature: …` | HMAC with the root-only shared secret; localhost only. |
 

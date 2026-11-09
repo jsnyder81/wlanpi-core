@@ -1,3 +1,11 @@
+wlanpi-core (2.4.14-1) unstable; urgency=medium
+
+  * Reserve wlanpi-menud as an on-device device id alongside
+    wlanpi-webui; only localhost HMAC callers may mint tokens for reserved
+    device ids.
+
+ -- WLAN Pi Developers <dev@wlanpi.com>  Mon, 09 Nov 2026 03:15:00 +0000
+
 wlanpi-core (2.4.13) unstable; urgency=medium
 
   * Update dependencies: fastapi 0.157.0 with starlette 1.9.0 (#170,

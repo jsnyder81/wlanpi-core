@@ -263,6 +263,43 @@ async def test_verify_local_auth_rejects_other_device_tokens(monkeypatch):
     assert exc.value.status_code == 403
 
 
+def test_reserved_device_ids_contains_expected():
+    assert auth_module.RESERVED_DEVICE_IDS == frozenset(
+        {"wlanpi-webui", "wlanpi-menud"}
+    )
+
+
+@pytest.mark.asyncio
+async def test_verify_local_auth_rejects_wlanpi_menud_bearer(monkeypatch):
+    request = create_mock_request()
+    monkeypatch.setattr(
+        auth_module,
+        "verify_jwt_token",
+        AsyncMock(return_value=SimpleNamespace(device_id="wlanpi-menud")),
+    )
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="token")
+
+    with pytest.raises(HTTPException) as exc:
+        await verify_local_auth(request, credentials)
+    assert exc.value.status_code == 403
+    assert exc.value.detail == "Access forbidden: token not permitted"
+
+
+@pytest.mark.asyncio
+async def test_verify_auth_wrapper_accepts_wlanpi_menud_bearer(monkeypatch):
+    request = create_mock_request()
+    menud = SimpleNamespace(device_id="wlanpi-menud")
+    monkeypatch.setattr(
+        auth_module,
+        "verify_jwt_token",
+        AsyncMock(return_value=menud),
+    )
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="token")
+
+    result = await auth_module.verify_auth_wrapper(request, credentials)
+    assert result is menud
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "error", [HTTPException(status_code=401), AuthClockNotSetError()]

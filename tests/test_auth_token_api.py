@@ -11,7 +11,7 @@ from pydantic import ValidationError as PydanticValidationError
 
 from wlanpi_core.api.api_v1.endpoints.auth_api import generate_token, revoke_token
 from wlanpi_core.asgi import app
-from wlanpi_core.core.auth import CallerKind
+from wlanpi_core.core.auth import RESERVED_DEVICE_IDS, CallerKind
 from wlanpi_core.core.token import TokenValidationResult
 from wlanpi_core.schemas.auth import TokenRequest
 
@@ -69,6 +69,7 @@ async def test_generate_token_maps_unexpected_error_to_500():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("device_id", sorted(RESERVED_DEVICE_IDS))
 @pytest.mark.parametrize(
     ("caller", "allowed"),
     [
@@ -77,7 +78,12 @@ async def test_generate_token_maps_unexpected_error_to_500():
         pytest.param(
             SimpleNamespace(device_id="wlanpi-webui"),
             False,
-            id="bearer-same-device-forbidden",
+            id="bearer-wlanpi-webui-forbidden",
+        ),
+        pytest.param(
+            SimpleNamespace(device_id="wlanpi-menud"),
+            False,
+            id="bearer-wlanpi-menud-forbidden",
         ),
         pytest.param(
             SimpleNamespace(device_id="mcp-client"),
@@ -86,19 +92,18 @@ async def test_generate_token_maps_unexpected_error_to_500():
         ),
     ],
 )
-async def test_generate_token_reserves_the_pam_client_device_id(caller, allowed):
+async def test_generate_token_reserves_device_ids(device_id, caller, allowed):
     token_manager = SimpleNamespace(create_token=AsyncMock(return_value="jwt"))
     request = _request_with_token_manager(token_manager)
 
     if allowed:
-        await generate_token(request, TokenRequest(device_id="wlanpi-webui"), caller)
+        await generate_token(request, TokenRequest(device_id=device_id), caller)
         token_manager.create_token.assert_awaited_once()
     else:
         with pytest.raises(HTTPException) as exc:
-            await generate_token(
-                request, TokenRequest(device_id="wlanpi-webui"), caller
-            )
+            await generate_token(request, TokenRequest(device_id=device_id), caller)
         assert exc.value.status_code == 403
+        assert exc.value.detail == "device_id is reserved for on-device use"
         token_manager.create_token.assert_not_awaited()
 
 
@@ -188,36 +193,43 @@ def endpoint_state(monkeypatch):
     return token_manager
 
 
-def _post_token(headers):
+def _post_token(headers, body=None):
     client = TestClient(app, client=("127.0.0.1", 50000))
+    content = RESERVED_BODY if body is None else body
     return client.post(
         TOKEN_PATH,
-        content=RESERVED_BODY,
+        content=content,
         headers={"Content-Type": "application/json", **headers},
     )
 
 
-def test_reserved_device_id_accepts_real_localhost_hmac_request(endpoint_state):
-    canonical = f"POST\n{TOKEN_PATH}\n\n{RESERVED_BODY}"
+@pytest.mark.parametrize("device_id", sorted(RESERVED_DEVICE_IDS))
+def test_reserved_device_id_accepts_real_localhost_hmac_request(
+    endpoint_state, device_id
+):
+    body = json.dumps({"device_id": device_id})
+    canonical = f"POST\n{TOKEN_PATH}\n\n{body}"
     signature = hmac.new(SECRET, canonical.encode(), hashlib.sha256).hexdigest()
 
-    resp = _post_token({"X-Request-Signature": signature})
+    resp = _post_token({"X-Request-Signature": signature}, body=body)
 
     assert resp.status_code == 200
     assert resp.json() == {"access_token": "jwt", "token_type": "bearer"}
     endpoint_state.create_token.assert_awaited_once()
-    assert endpoint_state.create_token.await_args.kwargs["device_id"] == "wlanpi-webui"
+    assert endpoint_state.create_token.await_args.kwargs["device_id"] == device_id
 
 
-def test_reserved_device_id_rejects_valid_bearer_request(endpoint_state):
+@pytest.mark.parametrize("device_id", sorted(RESERVED_DEVICE_IDS))
+def test_reserved_device_id_rejects_valid_bearer_request(endpoint_state, device_id):
     endpoint_state.verify_token.return_value = TokenValidationResult(
         is_valid=True, token="jwt", payload={"did": "mcp-client"}
     )
 
-    resp = _post_token({"Authorization": "Bearer jwt"})
+    body = json.dumps({"device_id": device_id})
+    resp = _post_token({"Authorization": "Bearer jwt"}, body=body)
 
     assert resp.status_code == 403
-    endpoint_state.verify_token.assert_awaited_once_with("jwt")
+    assert resp.json()["detail"] == "device_id is reserved for on-device use"
     endpoint_state.create_token.assert_not_awaited()
 
 

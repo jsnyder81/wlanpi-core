@@ -2,7 +2,8 @@ import hashlib
 import logging
 import sys
 import time
-from unittest.mock import MagicMock, mock_open, patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, mock_open, patch
 
 import pytest
 from fastapi import HTTPException
@@ -394,3 +395,58 @@ def test_account_route_returns_the_response_model():
     assert resp.json() == {"active": True, "password_fingerprint": "ab"}
     status.assert_called_once_with("wlanpi")
     assert bad.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "path,payload",
+    [
+        (
+            "/api/v1/auth/pam",
+            {"username": "wlanpi", "password": "password"},
+        ),
+        (
+            "/api/v1/auth/pam/change",
+            {"username": "wlanpi", "old_password": "p1", "new_password": "p2"},
+        ),
+        (
+            "/api/v1/auth/pam/account",
+            {"username": "wlanpi"},
+        ),
+    ],
+)
+def test_pam_routes_reject_wlanpi_menud_bearer(monkeypatch, path, payload):
+    menud = SimpleNamespace(device_id="wlanpi-menud", is_valid=True)
+    monkeypatch.setattr(
+        "wlanpi_core.core.auth.verify_jwt_token", AsyncMock(return_value=menud)
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    resp = client.post(
+        path,
+        json=payload,
+        headers={"Authorization": "Bearer menud-token"},
+    )
+    assert resp.status_code == 403
+    assert resp.json()["detail"] == "Access forbidden: token not permitted"
+
+
+def test_wlanpi_menud_bearer_authenticates_system_device_info(monkeypatch):
+    menud = SimpleNamespace(device_id="wlanpi-menud", is_valid=True)
+    monkeypatch.setattr(
+        "wlanpi_core.core.auth.verify_jwt_token", AsyncMock(return_value=menud)
+    )
+    monkeypatch.setattr(
+        "wlanpi_core.api.api_v1.endpoints.system_api._read_static_device_info",
+        lambda: {
+            "model": "WLAN Pi R4",
+            "hostname": "wlanpi.local",
+            "name": "wlanpi",
+            "software_version": "3.0.0",
+        },
+    )
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    resp = client.get(
+        "/api/v1/system/device/info",
+        headers={"Authorization": "Bearer menud-token"},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["model"] == "WLAN Pi R4"

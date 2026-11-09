@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from wlanpi_core.api.openapi_docs import RESPONSES_AUTH
 from wlanpi_core.core.auth import (
-    PAM_CLIENT_DEVICE_ID,
+    RESERVED_DEVICE_IDS,
     Caller,
     CallerKind,
     verify_auth_wrapper,
@@ -300,20 +300,17 @@ async def generate_token(
     call this to rotate. Pure remote bootstrap requires a device-local pairing step
     (UI proxy) — see `docs/API-INTEGRATION-GUIDE.md` §1.
 
-    The `wlanpi-webui` device id is reserved: only localhost HMAC callers can
-    mint it (403 otherwise). A bearer can mint a token only for its own
-    device id. Any other device id returns 403, and the bearer used for the
-    call stays valid until it expires.
+    The `wlanpi-webui` and `wlanpi-menud` device ids are reserved: only localhost
+    HMAC callers can mint them (403 otherwise). A bearer can mint a token only
+    for its own device id. Any other device id returns 403, and the bearer used
+    for the call stays valid until it expires.
 
     Send the returned `access_token` as `Authorization: Bearer <token>` on all
     subsequent API calls until expiry (default 7 days) or `DELETE /auth/token`.
     """
     try:
         device_id = _require_device_id(token_request)
-        if (
-            device_id == PAM_CLIENT_DEVICE_ID
-            and caller is not CallerKind.LOCALHOST_HMAC
-        ):
+        if device_id in RESERVED_DEVICE_IDS and caller is not CallerKind.LOCALHOST_HMAC:
             raise HTTPException(
                 status_code=403, detail="device_id is reserved for on-device use"
             )

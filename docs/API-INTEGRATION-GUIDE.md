@@ -85,7 +85,7 @@ Installing a Core package regenerates an existing certificate that lacks
 
 ### 1.1 Issue a token
 
-On-device services mint a token with `sudo getjwt <device-id>`, which signs this request with the root-only shared secret over localhost (`X-Request-Signature`). Remote apps receive a JWT from a device-local pairing flow; they do not bootstrap anonymously over the network.
+On-device services mint a token with `sudo getjwt <device-id>`, which signs this request with the root-only shared secret over localhost (`X-Request-Signature`). Device IDs `wlanpi-webui` and `wlanpi-menud` are reserved for on-device services: only localhost HMAC callers can mint them (non-HMAC callers receive `403 Forbidden`). Remote apps receive a JWT from a device-local pairing flow; they do not bootstrap anonymously over the network.
 
 ```http
 POST /api/v1/auth/token
@@ -168,7 +168,7 @@ token for a new one while the current token is still valid.
 
 1. Keep a copy of the current token, then request a new one, sending the
    current token as the bearer and the same `device_id`. A different
-   `device_id` returns 403, and the token you sent stays valid:
+   `device_id` or a reserved device ID (`wlanpi-webui`, `wlanpi-menud`) returns 403, and the token you sent stays valid:
 
    ```bash
    OLD_WLANPI_TOKEN=$WLANPI_TOKEN

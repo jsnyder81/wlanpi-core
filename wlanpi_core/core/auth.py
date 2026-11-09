@@ -21,6 +21,7 @@ AUTH_CLOCK_MESSAGE = "NTP needs set; cannot proceed"
 
 # Only bearer device id the PAM endpoints accept; only root-only HMAC (getjwt) may mint it.
 PAM_CLIENT_DEVICE_ID = "wlanpi-webui"
+RESERVED_DEVICE_IDS = frozenset({"wlanpi-webui", "wlanpi-menud"})
 
 
 class CallerKind(Enum):
