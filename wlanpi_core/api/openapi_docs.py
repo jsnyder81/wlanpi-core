@@ -75,8 +75,8 @@ OPENAPI_TAGS: list[dict[str, str]] = [
     {
         "name": "authentication",
         "description": (
-            "JWT issuance and revocation. Remote clients authenticate once, "
-            "then send `Authorization: Bearer <jwt>` on every request."
+            "JWT issuance, inspection, and revocation. Remote clients authenticate "
+            "once, then send `Authorization: Bearer <jwt>` on every request."
         ),
     },
     {

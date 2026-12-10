@@ -78,6 +78,29 @@ def test_auth_token_has_response_schema(openapi_schema):
     assert content["$ref"].endswith("/Token")
 
 
+def test_auth_whoami_contract(openapi_schema):
+    get = openapi_schema["paths"]["/api/v1/auth/whoami"]["get"]
+    assert get["tags"] == ["authentication"]
+    assert get.get("security") == [{"HTTPBearer": []}]
+    assert "200" in get["responses"]
+    assert "401" in get["responses"]
+    assert "503" in get["responses"]
+    ref = get["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]
+    assert ref.endswith("/WhoamiResponse")
+    schema = openapi_schema["components"]["schemas"]["WhoamiResponse"]
+    expected_fields = {
+        "device_id",
+        "token_id",
+        "subject",
+        "issuer",
+        "key_id",
+        "issued_at",
+        "expires_at",
+    }
+    assert expected_fields <= schema["properties"].keys()
+    assert expected_fields <= set(schema.get("required", []))
+
+
 def test_gone_endpoints_document_410(openapi_schema):
     for path in (
         "/api/v1/network/wlan/set-dbus",

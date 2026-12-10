@@ -35,6 +35,7 @@ from wlanpi_core.schemas.auth import (
     Token,
     TokenRequest,
     TokenRevokeResponse,
+    WhoamiResponse,
 )
 
 router = APIRouter()
@@ -380,6 +381,48 @@ async def revoke_token(
         raise HTTPException(
             status_code=500, detail="Internal server error during token revocation"
         ) from None
+
+
+@router.get(
+    "/whoami",
+    response_model=WhoamiResponse,
+    summary="Inspect current JWT bearer token",
+    responses={
+        401: RESPONSES_AUTH[401],
+        503: {
+            "description": (
+                "System clock is behind token `iat` after reboot (`AUTH_CLOCK_NOT_SET`)"
+            )
+        },
+    },
+)
+async def whoami(
+    validation: Annotated[TokenValidationResult, Depends(verify_jwt_token)],
+) -> WhoamiResponse:
+    """Return metadata for the validated JWT bearer token.
+
+    Validates the token sent in the `Authorization: Bearer <jwt>` header and
+    returns its claims (`device_id`, `token_id`, `subject`, `issuer`,
+    `key_id`, `issued_at`, and `expires_at`).
+
+    Returns `401` when the token is missing, malformed, expired, or revoked,
+    and `503` with `AUTH_CLOCK_NOT_SET` when the device clock is behind the
+    token's `iat` claim after a reboot.
+    """
+    payload = validation.payload
+    assert payload is not None
+    assert validation.key_id is not None
+    assert validation.iat is not None
+    assert validation.exp is not None
+    return WhoamiResponse(
+        device_id=payload["did"],
+        token_id=payload["jti"],
+        subject=payload["sub"],
+        issuer=payload["iss"],
+        key_id=validation.key_id,
+        issued_at=validation.iat,
+        expires_at=validation.exp,
+    )
 
 
 @router.post(

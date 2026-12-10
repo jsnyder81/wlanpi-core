@@ -139,6 +139,46 @@
         ]
       }
     },
+    "/api/v1/auth/whoami": {
+      "get": {
+        "tags": [
+          "authentication"
+        ],
+        "summary": "Inspect current JWT bearer token",
+        "description": "Return metadata for the validated JWT bearer token.\n\nValidates the token sent in the `Authorization: Bearer <jwt>` header and\nreturns its claims (`device_id`, `token_id`, `subject`, `issuer`,\n`key_id`, `issued_at`, and `expires_at`).\n\nReturns `401` when the token is missing, malformed, expired, or revoked,\nand `503` with `AUTH_CLOCK_NOT_SET` when the device clock is behind the\ntoken's `iat` claim after a reboot.",
+        "operationId": "whoami_api_v1_auth_whoami_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhoamiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token / HMAC signature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "System clock is behind token `iat` after reboot (`AUTH_CLOCK_NOT_SET`)"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/bluetooth/status": {
       "get": {
         "tags": [
@@ -8385,6 +8425,74 @@
         ],
         "title": "ValidationError"
       },
+      "WhoamiResponse": {
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "title": "Device Id",
+            "description": "Device identifier (`did` claim) bound to this token",
+            "examples": [
+              "mcp-client"
+            ]
+          },
+          "token_id": {
+            "type": "string",
+            "title": "Token Id",
+            "description": "Unique token identifier (`jti` claim)",
+            "examples": [
+              "9f86d081884c7d659a2feaa0c55ad015"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "description": "WLAN Pi hostname (`sub` claim) that issued the token",
+            "examples": [
+              "wlanpi-abc"
+            ]
+          },
+          "issuer": {
+            "type": "string",
+            "title": "Issuer",
+            "description": "Token issuer (`iss` claim)",
+            "examples": [
+              "wlanpi-core"
+            ]
+          },
+          "key_id": {
+            "type": "integer",
+            "title": "Key Id",
+            "description": "Signing key ID (`kid` claim) that signed this token",
+            "examples": [
+              1
+            ]
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issued At",
+            "description": "UTC timestamp when the token was issued (`iat` claim)"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At",
+            "description": "UTC timestamp when the token expires (`exp` claim)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_id",
+          "token_id",
+          "subject",
+          "issuer",
+          "key_id",
+          "issued_at",
+          "expires_at"
+        ],
+        "title": "WhoamiResponse",
+        "description": "Metadata for the validated JWT bearer token."
+      },
       "WifiCapabilitiesResponse": {
         "properties": {
           "adapters": {
@@ -9186,7 +9294,7 @@
   "tags": [
     {
       "name": "authentication",
-      "description": "JWT issuance and revocation. Remote clients authenticate once, then send `Authorization: Bearer <jwt>` on every request."
+      "description": "JWT issuance, inspection, and revocation. Remote clients authenticate once, then send `Authorization: Bearer <jwt>` on every request."
     },
     {
       "name": "system",

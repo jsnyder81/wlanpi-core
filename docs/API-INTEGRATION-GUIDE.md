@@ -270,6 +270,33 @@ sudo systemctl daemon-reload
 sudo systemctl restart wlanpi-core
 ```
 
+### 1.6 Inspect the current token
+
+Validate a Bearer token and inspect its metadata (device ID, token ID,
+signing key ID, and timestamps):
+
+```http
+GET /api/v1/auth/whoami
+Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+```
+
+**200 response**
+
+```json
+{
+  "device_id": "my-app-install-id",
+  "token_id": "9f86d081884c7d659a2feaa0c55ad015",
+  "subject": "wlanpi-abc",
+  "issuer": "wlanpi-core",
+  "key_id": 1,
+  "issued_at": "2026-12-10T15:00:00Z",
+  "expires_at": "2026-12-17T15:00:00Z"
+}
+```
+
+Returns `401` when the token is missing, malformed, expired, or revoked, and
+`503 AUTH_CLOCK_NOT_SET` when the device clock is behind `iat` after a reboot.
+
 ---
 
 ## Lesson 2 — Device identity and health

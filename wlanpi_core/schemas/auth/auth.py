@@ -1,5 +1,7 @@
 """Authentication and token schemas."""
 
+from datetime import datetime
+
 from pydantic import BaseModel, Field, SecretStr
 
 
@@ -34,6 +36,37 @@ class TokenRevokeResponse(BaseModel):
     message: str = Field(examples=["Token revoked"])
     device_id: str | None = Field(
         default=None, description="Present when a token record was matched"
+    )
+
+
+class WhoamiResponse(BaseModel):
+    """Metadata for the validated JWT bearer token."""
+
+    device_id: str = Field(
+        examples=["mcp-client"],
+        description="Device identifier (`did` claim) bound to this token",
+    )
+    token_id: str = Field(
+        examples=["9f86d081884c7d659a2feaa0c55ad015"],
+        description="Unique token identifier (`jti` claim)",
+    )
+    subject: str = Field(
+        examples=["wlanpi-abc"],
+        description="WLAN Pi hostname (`sub` claim) that issued the token",
+    )
+    issuer: str = Field(
+        examples=["wlanpi-core"],
+        description="Token issuer (`iss` claim)",
+    )
+    key_id: int = Field(
+        examples=[1],
+        description="Signing key ID (`kid` claim) that signed this token",
+    )
+    issued_at: datetime = Field(
+        description="UTC timestamp when the token was issued (`iat` claim)",
+    )
+    expires_at: datetime = Field(
+        description="UTC timestamp when the token expires (`exp` claim)",
     )
 
 
